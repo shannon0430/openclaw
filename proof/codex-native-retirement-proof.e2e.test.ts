@@ -148,14 +148,17 @@ it.runIf(process.env.OPENCLAW_QA_RETIREMENT_PROOF === "1")(
       requests.push(role);
       const stream = new MockResponseStream(`resp_${role}_${randomUUID()}`);
       const id = randomUUID();
-      if (role === "parent" && !text.includes("function_call_output")) {
-        const input = Array.isArray(body.input) ? body.input : [];
+      const input = (Array.isArray(body.input) ? body.input : []) as Array<
+        Record<string, unknown> & { type?: string }
+      >;
+      console.log(
+        `RETIREMENT_PROOF_REQUEST ${JSON.stringify({ role, model, items: input.map(({ type }) => type) })}`,
+      );
+      if (role === "parent" && !input.some(({ type }) => type === "function_call_output")) {
         const tools = [
           ...flattenTools(body.tools),
           ...input.flatMap((item) =>
-            item && typeof item === "object" && item.type === "additional_tools"
-              ? flattenTools(item.tools)
-              : [],
+            item.type === "additional_tools" ? flattenTools(item.tools) : [],
           ),
         ];
         const spawn = tools.find(({ tool }) => tool.name === "spawn_agent");

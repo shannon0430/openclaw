@@ -15,7 +15,11 @@ echo "RETRY_OWNER used $(git hash-object "$L"), candidate has $(git rev-parse "H
 git status --short
 pnpm build qaRuntime > build.log 2>&1 || { tail -60 build.log; exit 1; }
 status=0
-OPENCLAW_QA_RETIREMENT_PROOF=1 PROOF_EXPECT_FIXED="$2" OPENCLAW_E2E_VERBOSE=1 node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/codex-native-retirement-proof.e2e.test.ts > out.log 2>&1 || status=$?
+mkdir -p "$RUNNER_TEMP/proof-home" "$RUNNER_TEMP/proof-tmp"
+env -i HOME="$RUNNER_TEMP/proof-home" TMPDIR="$RUNNER_TEMP/proof-tmp" PATH="$PATH" LANG=C.UTF-8 TZ=UTC CI=true \
+  OPENCLAW_QA_RETIREMENT_PROOF=1 PROOF_EXPECT_FIXED="$2" OPENCLAW_E2E_VERBOSE=1 \
+  ${PROOF_GIVE_UP_MS:+PROOF_GIVE_UP_MS="$PROOF_GIVE_UP_MS"} ${PROOF_OBSERVE_MS:+PROOF_OBSERVE_MS="$PROOF_OBSERVE_MS"} \
+  node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/codex-native-retirement-proof.e2e.test.ts > out.log 2>&1 || status=$?
 sed 's/\x1b\[[0-9;]*m//g' out.log | grep -E 'RETIREMENT_PROOF|Tests  |×|Error|expected|received' | cut -c1-5000 | head -60 || true
 if [ "$status" != 0 ]; then
   sed 's/\x1b\[[0-9;]*m//g' out.log | tail -60 | cut -c1-600
