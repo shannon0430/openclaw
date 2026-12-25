@@ -1,10 +1,34 @@
 {
-  "pr": 210678,
-  "candidate": "5479220e280a7f95727ad17bb6cb942a65c31767",
+  "pr": 200947,
+  "candidate": "ec61ed21429e412c84a564694427b3bf7879a445",
   "checks": [
     {
-      "name": "lint, format, docs",
-      "run": "git fetch -q --depth=1 https://github.com/shannon0430/openclaw.git 4ef5be97458a5f420fd89c515ddca3f6efa73c01\ntest \"$(git diff --name-only FETCH_HEAD HEAD)\" = docs/channels/slack/messaging.md\nnode scripts/run-oxlint.mjs extensions/slack/src/draft-message-boundaries.ts extensions/slack/src/send.ts extensions/slack/src/monitor/message-handler/dispatch-streaming.ts extensions/slack/src/monitor/message-handler/dispatch-progress.ts extensions/slack/src/delivery-trace.test.ts extensions/slack/src/send.upload.test.ts\nnode scripts/run-format.mts --check extensions/slack/src/draft-message-boundaries.ts extensions/slack/src/send.ts extensions/slack/src/monitor/message-handler/dispatch-streaming.ts extensions/slack/src/monitor/message-handler/dispatch-progress.ts extensions/slack/src/delivery-trace.test.ts extensions/slack/src/send.upload.test.ts docs/channels/slack/messaging.md"
+      "name": "completion tests",
+      "run": "pnpm test src/plugin-sdk/agent-harness-completion.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|retirement' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt\ngrep -q '\u2713.*releases native custody after the bounded retirement persistence budget' a.txt"
+    },
+    {
+      "name": "codex inventory tests",
+      "run": "pnpm test extensions/codex/src/app-server/native-subagent-inventory.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|stops retrying retirement' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt\ngrep -q '\u2713.*stops retrying retirement after persistent write failures' a.txt"
+    },
+    {
+      "name": "fails without the fix",
+      "run": "git fetch -q --depth=1 https://github.com/openclaw/openclaw.git 91749f6430466e8e22aa09178eeb52e23ae64a39\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts\nfor t in src/plugin-sdk/agent-harness-completion.test.ts extensions/codex/src/app-server/native-subagent-inventory.test.ts; do\n  if pnpm test $t > a.txt 2>&1; then echo \"expected a failure in $t\"; exit 1; fi\n  sed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\n  grep -E '\u00d7|Tests  ' a.txt | sort -u | head -8\n  grep -qE 'Tests +1 failed' a.txt\ndone"
+    },
+    {
+      "name": "related announce tests",
+      "run": "pnpm test src/agents/subagents/announce 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|Test Files' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
+    },
+    {
+      "name": "core types",
+      "run": "pnpm tsgo:core\npnpm tsgo:core:test"
+    },
+    {
+      "name": "extension types",
+      "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test"
+    },
+    {
+      "name": "lint, format",
+      "run": "node scripts/run-oxlint.mjs src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts src/plugin-sdk/agent-harness-completion.test.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts extensions/codex/src/app-server/native-subagent-inventory.test.ts\nnode scripts/run-format.mts --check src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts src/plugin-sdk/agent-harness-completion.test.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts extensions/codex/src/app-server/native-subagent-inventory.test.ts"
     }
   ]
 }
