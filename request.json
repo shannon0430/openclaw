@@ -1,10 +1,42 @@
 {
   "pr": 177322,
-  "candidate": "58afe9ff7ea11398d70f641cb57eb06e73a07d58",
+  "candidate": "7529e309895e983691f285c957f125f0b78039b6",
   "checks": [
     {
-      "name": "format patch",
-      "run": "cat package.json | grep -E '\"format' || true\nnode scripts/run-format.mts --write src/gateway/server-agent-database-startup.publication.test.ts || node scripts/run-format.mts src/gateway/server-agent-database-startup.publication.test.ts || true\necho PATCH-BEGIN\ngit diff -- src/gateway/server-agent-database-startup.publication.test.ts | base64 -w0\necho\necho PATCH-END"
+      "name": "startup e2e",
+      "run": "pnpm build qaRuntime > build.log 2>&1 || { tail -60 build.log; exit 1; }\nOPENCLAW_QA_DEFERRED_STARTUP_E2E=1 OPENCLAW_E2E_VERBOSE=1 node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts"
+    },
+    {
+      "name": "startup e2e without the fix",
+      "run": "sed -i '/startup: \"background\",/d' src/gateway/server-agent-database-startup.ts\ntest \"$(git diff --name-only)\" = src/gateway/server-agent-database-startup.ts\npnpm build qaRuntime > build.log 2>&1 || { tail -60 build.log; exit 1; }\nif OPENCLAW_QA_DEFERRED_STARTUP_E2E=1 OPENCLAW_E2E_VERBOSE=1 node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts > e2e.txt 2>&1; then tail -40 e2e.txt; echo 'expected a failure'; exit 1; fi\ngrep -E 'DEFERRED_STARTUP|\u00d7|AssertionError|Error:' e2e.txt | cut -c1-400 | head -30"
+    },
+    {
+      "name": "owner tests",
+      "run": "pnpm test src/gateway/server-agent-database-startup.publication.test.ts extensions/qa-lab/src/gateway-child-lifecycle.test.ts extensions/qa-lab/src/gateway-child-bootstrap.test.ts --maxWorkers=2"
+    },
+    {
+      "name": "extension types",
+      "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test"
+    },
+    {
+      "name": "core types",
+      "run": "pnpm tsgo:core\npnpm tsgo:core:test"
+    },
+    {
+      "name": "lint, format",
+      "run": "node scripts/run-oxlint.mjs extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts extensions/qa-lab/src/gateway-child.ts src/agents/prepared-model-runtime.startup.ts src/agents/prepared-model-runtime.ts src/agents/prepared-model-runtime.configured-refresh.ts src/agents/prepared-model-runtime.types.ts src/gateway/server-agent-database-startup.ts src/gateway/server-agent-database-startup.publication.test.ts\nnode scripts/run-format.mts --check extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts extensions/qa-lab/src/gateway-child.ts src/agents/prepared-model-runtime.startup.ts src/agents/prepared-model-runtime.ts src/agents/prepared-model-runtime.configured-refresh.ts src/agents/prepared-model-runtime.types.ts src/gateway/server-agent-database-startup.ts src/gateway/server-agent-database-startup.publication.test.ts"
+    },
+    {
+      "name": "stalled catalog fails without the bound",
+      "run": "sed -i 's/? modelRuntimeBuildTimeoutMs \\* BACKGROUND_STARTUP_BUILD_TIMEOUT_MULTIPLIER/? undefined/' src/agents/prepared-model-runtime.ts\ntest \"$(git diff --name-only)\" = src/agents/prepared-model-runtime.ts\nif pnpm test src/gateway/server-agent-database-startup.publication.test.ts > a.txt 2>&1; then cat a.txt | tail -40; echo 'expected a failure'; exit 1; fi\ngrep -E '\u2713|\u00d7|Tests  |AssertionError' a.txt | head -20\ntest \"$(grep -E '\u00d7' a.txt | grep -c 'stalled catalog')\" -ge 1\ntest \"$(grep -E '\u00d7' a.txt | grep -c 'keeps deferred admission')\" -eq 0"
+    },
+    {
+      "name": "scenario stays out of the default suite",
+      "run": "node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts > a.txt 2>&1\nsed 's/\\x1b\\[[0-9;]*m//g' a.txt | grep -E 'Tests +1 skipped'"
+    },
+    {
+      "name": "model runtime tests",
+      "run": "FILES=$(ls src/agents/prepared-model-runtime*.test.ts src/state/agent-database-startup*.test.ts src/gateway/server-agent-database-startup*.test.ts)\necho \"$FILES\"\npnpm test $FILES --maxWorkers=2"
     }
   ]
 }
