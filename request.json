@@ -1,42 +1,38 @@
 {
-  "pr": 177322,
-  "candidate": "7529e309895e983691f285c957f125f0b78039b6",
+  "pr": 210678,
+  "candidate": "d5d7ecf9e6941756ef4aab10e9199f1878daacb9",
   "checks": [
     {
-      "name": "startup e2e",
-      "run": "pnpm build qaRuntime > build.log 2>&1 || { tail -60 build.log; exit 1; }\nOPENCLAW_QA_DEFERRED_STARTUP_E2E=1 OPENCLAW_E2E_VERBOSE=1 node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts"
+      "name": "answer below own post",
+      "run": "pnpm test extensions/slack/src/delivery-trace.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'agent posts|Tests  |\u00d7|Error' | head -40\ntest \"$(grep -cE '\u2713.*after the agent posts' a.txt)\" -eq 3"
     },
     {
-      "name": "startup e2e without the fix",
-      "run": "sed -i '/startup: \"background\",/d' src/gateway/server-agent-database-startup.ts\ntest \"$(git diff --name-only)\" = src/gateway/server-agent-database-startup.ts\npnpm build qaRuntime > build.log 2>&1 || { tail -60 build.log; exit 1; }\nif OPENCLAW_QA_DEFERRED_STARTUP_E2E=1 OPENCLAW_E2E_VERBOSE=1 node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts > e2e.txt 2>&1; then tail -40 e2e.txt; echo 'expected a failure'; exit 1; fi\ngrep -E 'DEFERRED_STARTUP|\u00d7|AssertionError|Error:' e2e.txt | cut -c1-400 | head -30"
-    },
-    {
-      "name": "owner tests",
-      "run": "pnpm test src/gateway/server-agent-database-startup.publication.test.ts extensions/qa-lab/src/gateway-child-lifecycle.test.ts extensions/qa-lab/src/gateway-child-bootstrap.test.ts --maxWorkers=2"
+      "name": "fails without the fix",
+      "run": "sed -i 's/!delivery.ownMessageBelowStream \\&\\& //' extensions/slack/src/monitor/message-handler/dispatch-progress.ts\ntest \"$(git diff --name-only)\" = extensions/slack/src/monitor/message-handler/dispatch-progress.ts\nif pnpm test extensions/slack/src/delivery-trace.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '\u00d7|Tests  ' a.txt | head -20\ntest \"$(grep -E '\u00d7' a.txt | grep -c 'posts a note$\\|posts a note [0-9]')\" -ge 1\ntest \"$(grep -E '\u00d7' a.txt | grep -c 'question with buttons')\" -ge 1\ntest \"$(grep -E '\u00d7' a.txt | grep -c 'outside the thread')\" -eq 0"
     },
     {
       "name": "extension types",
       "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test"
     },
     {
-      "name": "core types",
-      "run": "pnpm tsgo:core\npnpm tsgo:core:test"
+      "name": "lint, format, docs",
+      "run": "node scripts/run-oxlint.mjs extensions/slack/src/draft-message-boundaries.ts extensions/slack/src/send.ts extensions/slack/src/monitor/message-handler/dispatch-streaming.ts extensions/slack/src/monitor/message-handler/dispatch-progress.ts extensions/slack/src/delivery-trace.test.ts\nnode scripts/run-format.mts --check extensions/slack/src/draft-message-boundaries.ts extensions/slack/src/send.ts extensions/slack/src/monitor/message-handler/dispatch-streaming.ts extensions/slack/src/monitor/message-handler/dispatch-progress.ts extensions/slack/src/delivery-trace.test.ts docs/channels/slack/messaging.md"
     },
     {
-      "name": "lint, format",
-      "run": "node scripts/run-oxlint.mjs extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts extensions/qa-lab/src/gateway-child.ts src/agents/prepared-model-runtime.startup.ts src/agents/prepared-model-runtime.ts src/agents/prepared-model-runtime.configured-refresh.ts src/agents/prepared-model-runtime.types.ts src/gateway/server-agent-database-startup.ts src/gateway/server-agent-database-startup.publication.test.ts\nnode scripts/run-format.mts --check extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts extensions/qa-lab/src/gateway-child.ts src/agents/prepared-model-runtime.startup.ts src/agents/prepared-model-runtime.ts src/agents/prepared-model-runtime.configured-refresh.ts src/agents/prepared-model-runtime.types.ts src/gateway/server-agent-database-startup.ts src/gateway/server-agent-database-startup.publication.test.ts"
+      "name": "slack tests 1 of 4",
+      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==0')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
     },
     {
-      "name": "stalled catalog fails without the bound",
-      "run": "sed -i 's/? modelRuntimeBuildTimeoutMs \\* BACKGROUND_STARTUP_BUILD_TIMEOUT_MULTIPLIER/? undefined/' src/agents/prepared-model-runtime.ts\ntest \"$(git diff --name-only)\" = src/agents/prepared-model-runtime.ts\nif pnpm test src/gateway/server-agent-database-startup.publication.test.ts > a.txt 2>&1; then cat a.txt | tail -40; echo 'expected a failure'; exit 1; fi\ngrep -E '\u2713|\u00d7|Tests  |AssertionError' a.txt | head -20\ntest \"$(grep -E '\u00d7' a.txt | grep -c 'stalled catalog')\" -ge 1\ntest \"$(grep -E '\u00d7' a.txt | grep -c 'keeps deferred admission')\" -eq 0"
+      "name": "slack tests 2 of 4",
+      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==1')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
     },
     {
-      "name": "scenario stays out of the default suite",
-      "run": "node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts > a.txt 2>&1\nsed 's/\\x1b\\[[0-9;]*m//g' a.txt | grep -E 'Tests +1 skipped'"
+      "name": "slack tests 3 of 4",
+      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==2')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
     },
     {
-      "name": "model runtime tests",
-      "run": "FILES=$(ls src/agents/prepared-model-runtime*.test.ts src/state/agent-database-startup*.test.ts src/gateway/server-agent-database-startup*.test.ts)\necho \"$FILES\"\npnpm test $FILES --maxWorkers=2"
+      "name": "slack tests 4 of 4",
+      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==3')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
     }
   ]
 }
