@@ -25,7 +25,7 @@ jobs:
           jq . request.json >> "$GITHUB_STEP_SUMMARY"
   check:
     needs: plan
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
