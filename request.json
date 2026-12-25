@@ -1,14 +1,18 @@
 {
-  "pr": 178621,
-  "candidate": "7303a9dea36eb69315261331507635c7813181cc",
+  "pr": 178320,
+  "candidate": "d54bd4213df3566c3f45020a0a22c7ba841efc72",
   "checks": [
     {
-      "name": "media tests",
-      "run": "pnpm test src/media/web-media.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|japanese.csv|quoted.CSV|mostly-ascii|cp932' | head -40\ntest \"$(grep -cE '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
+      "name": "anchor tests",
+      "run": "pnpm test src/config/sessions/transcript-entry-anchor.test.ts src/config/sessions/session-actor-transcript-anchors.test.ts src/config/sessions/session-transcript-anchor-read.worker.test.ts 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|Error' | head -40\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
     },
     {
       "name": "fails without the fix",
-      "run": "sed -i 's/  return decodeHostReadCsv(buffer, filePath);/  return undefined;/' src/media/host-read-media-policy.ts\ntest \"$(git diff --name-only)\" = src/media/host-read-media-policy.ts\nif pnpm test src/media/web-media.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '\u00d7|Tests  ' a.txt | sort -u | head -20\ntest \"$(grep -E '\u00d7' a.txt | grep -cE 'japanese.csv|mostly-ascii.csv|quoted.CSV')\" -ge 3"
+      "run": "sed -i 's/ (${mismatch})//' src/config/sessions/session-accessor.sqlite-transcript-anchor.ts src/config/sessions/session-actor-transcript-anchors.ts\ntest \"$(git diff --name-only | wc -l)\" -eq 2\nif pnpm test src/config/sessions/transcript-entry-anchor.test.ts src/config/sessions/session-actor-transcript-anchors.test.ts src/config/sessions/session-transcript-anchor-read.worker.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '\u00d7|Tests  ' a.txt | sort -u | head -20\ntest \"$(grep -c '\u00d7' a.txt)\" -ge 2"
+    },
+    {
+      "name": "other users of the error",
+      "run": "FILES=$(grep -rlE 'transcript anchor changed|SessionTranscriptReadFenceError|sameTranscriptEntryAnchor' src extensions --include='*.test.ts' | grep -v e2e | sort)\necho \"$FILES\"\npnpm test $FILES extensions/skill-workshop/src/experience-review.test.ts extensions/skill-workshop/src/experience-review-scheduler.test.ts --maxWorkers=2"
     },
     {
       "name": "core types",
@@ -16,7 +20,7 @@
     },
     {
       "name": "lint, format",
-      "run": "node scripts/run-oxlint.mjs src/media/host-read-media-policy.ts src/media/web-media.test.ts\nnode scripts/run-format.mts --check src/media/host-read-media-policy.ts src/media/web-media.test.ts"
+      "run": "node scripts/run-oxlint.mjs src/config/sessions/transcript-entry-anchor.ts src/config/sessions/session-accessor.sqlite-transcript-anchor.ts src/config/sessions/session-actor-transcript-anchors.ts src/config/sessions/transcript-entry-anchor.test.ts src/config/sessions/session-actor-transcript-anchors.test.ts src/config/sessions/session-transcript-anchor-read.worker.test.ts\nnode scripts/run-format.mts --check src/config/sessions/transcript-entry-anchor.ts src/config/sessions/session-accessor.sqlite-transcript-anchor.ts src/config/sessions/session-actor-transcript-anchors.ts src/config/sessions/transcript-entry-anchor.test.ts src/config/sessions/session-actor-transcript-anchors.test.ts src/config/sessions/session-transcript-anchor-read.worker.test.ts"
     }
   ]
 }
