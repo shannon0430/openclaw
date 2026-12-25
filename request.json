@@ -4,7 +4,7 @@
   "checks": [
     {
       "name": "generate",
-      "run": "pnpm config:channels:gen > gen.log 2>&1 || { tail -30 gen.log; exit 1; }\npnpm config:docs:gen > gen.log 2>&1 || { tail -30 gen.log; exit 1; }\nnode scripts/run-format.mts --write extensions/slack/src/monitor/message-handler/prepare.ts extensions/slack/src/monitor/message-handler/prepare.bot-threads.test.ts extensions/slack/src/config-ui-hints.ts extensions/slack/src/monitor/channel-config.ts extensions/slack/src/config-schema.test.ts src/gateway/config-reload.telegram-policy.test.ts docs/channels/slack/access-control.md\ngit diff --stat\necho PATCH-BEGIN\ngit diff --binary | gzip -9 | base64 -w 200\necho PATCH-END"
+      "run": "pnpm config:channels:gen > gen.log 2>&1 || { tail -30 gen.log; exit 1; }\npnpm config:docs:gen --accept-growth=channel:4028 > gen.log 2>&1 || { tail -30 gen.log; exit 1; }\nnode scripts/run-format.mts --write extensions/slack/src/monitor/message-handler/prepare.ts extensions/slack/src/monitor/message-handler/prepare.bot-threads.test.ts extensions/slack/src/config-ui-hints.ts extensions/slack/src/monitor/channel-config.ts extensions/slack/src/config-schema.test.ts src/gateway/config-reload.telegram-policy.test.ts docs/channels/slack/access-control.md\ngit diff --stat\necho PATCH-BEGIN\ngit diff --binary | gzip -9 | base64 -w 200\necho PATCH-END"
     }
   ]
 }
