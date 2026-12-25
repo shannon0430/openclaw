@@ -1,14 +1,22 @@
 {
-  "pr": 203515,
-  "candidate": "b594a8d0e7cd8ecf2321d0c24ca4969a066ad4cd",
+  "pr": 177322,
+  "candidate": "94cbd46b167ad84182d4cfad6f34734c3998581a",
   "checks": [
     {
-      "name": "owner tests",
-      "run": "pnpm test src/infra/client-credential-store.darwin-acl.test.ts src/infra/client-credential-store.test.ts --maxWorkers=2"
+      "name": "startup e2e",
+      "run": "pnpm build qaRuntime > build.log 2>&1 || { tail -60 build.log; exit 1; }\nOPENCLAW_E2E_VERBOSE=1 node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts"
     },
     {
-      "name": "fails without the fix",
-      "run": "sed -i 's/acl.reason === \"helper-unavailable\"/true/' src/infra/client-credential-store.ts\ngit diff --quiet src/infra/client-credential-store.ts && exit 1\nif pnpm test src/infra/client-credential-store.darwin-acl.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\ngrep -E '\u2713|\u00d7|Tests  ' a.txt | head -20\ngrep -E '\u00d7' a.txt | grep -q 'EACCES'\nif grep -E '\u00d7' a.txt | grep -q 'helper-unavailable'; then exit 1; fi"
+      "name": "startup e2e without the fix",
+      "run": "sed -i '/startup: \"background\",/d' src/gateway/server-agent-database-startup.ts\ntest \"$(git diff --name-only)\" = src/gateway/server-agent-database-startup.ts\npnpm build qaRuntime > build.log 2>&1 || { tail -60 build.log; exit 1; }\nif OPENCLAW_E2E_VERBOSE=1 node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts > e2e.txt 2>&1; then tail -40 e2e.txt; echo 'expected a failure'; exit 1; fi\ngrep -E 'DEFERRED_STARTUP|\u00d7|AssertionError|Error:' e2e.txt | cut -c1-400 | head -30"
+    },
+    {
+      "name": "owner tests",
+      "run": "pnpm test src/gateway/server-agent-database-startup.publication.test.ts extensions/qa-lab/src/gateway-child-lifecycle.test.ts extensions/qa-lab/src/gateway-child-bootstrap.test.ts --maxWorkers=2"
+    },
+    {
+      "name": "extension types",
+      "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test"
     },
     {
       "name": "core types",
@@ -16,7 +24,7 @@
     },
     {
       "name": "lint, format",
-      "run": "node scripts/run-oxlint.mjs src/infra/client-credential-store.ts src/infra/client-credential-store.darwin-acl.test.ts\nnode scripts/run-format.mts --check src/infra/client-credential-store.ts src/infra/client-credential-store.darwin-acl.test.ts"
+      "run": "node scripts/run-oxlint.mjs extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts extensions/qa-lab/src/gateway-child.ts src/agents/prepared-model-runtime.startup.ts src/agents/prepared-model-runtime.ts src/agents/prepared-model-runtime.types.ts src/gateway/server-agent-database-startup.ts src/gateway/server-agent-database-startup.publication.test.ts\nnode scripts/run-format.mts --check extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts extensions/qa-lab/src/gateway-child.ts src/agents/prepared-model-runtime.startup.ts src/agents/prepared-model-runtime.ts src/agents/prepared-model-runtime.types.ts src/gateway/server-agent-database-startup.ts src/gateway/server-agent-database-startup.publication.test.ts"
     }
   ]
 }
