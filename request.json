@@ -1,14 +1,38 @@
 {
   "pr": 200947,
-  "candidate": "ec61ed21429e412c84a564694427b3bf7879a445",
+  "candidate": "ec61c0d2aeeddeef68770160e26911b019237fcc",
   "checks": [
     {
-      "name": "new tests alone fail without the fix",
-      "run": "git fetch -q --depth=1 https://github.com/openclaw/openclaw.git 91749f6430466e8e22aa09178eeb52e23ae64a39\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts\nfor t in \"src/plugin-sdk/agent-harness-completion.test.ts|releases native custody after the bounded retirement persistence budget\" \"extensions/codex/src/app-server/native-subagent-inventory.test.ts|stops retrying retirement after persistent write failures\"; do\n  if pnpm test \"${t%%|*}\" -t \"${t#*|}\" > a.txt 2>&1; then echo \"expected a failure\"; exit 1; fi\n  sed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\n  grep -E '\u00d7|Tests  |AssertionError|Error:' a.txt | sort -u | head -8\n  grep -qE 'Tests +1 failed \\| [0-9]+ skipped' a.txt\ndone"
+      "name": "completion tests",
+      "run": "pnpm test src/plugin-sdk/agent-harness-completion.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|refused retirement' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt\ngrep -q '\u2713.*gives up on refused retirement writes, also when the assignment registers again' a.txt"
     },
     {
-      "name": "main passes its own inventory tests",
-      "run": "git fetch -q --depth=1 https://github.com/openclaw/openclaw.git 91749f6430466e8e22aa09178eeb52e23ae64a39\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts\ngit checkout -q FETCH_HEAD -- extensions/codex/src/app-server/native-subagent-inventory.test.ts\npnpm test extensions/codex/src/app-server/native-subagent-inventory.test.ts > a.txt 2>&1 || true\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '\u00d7|Tests  ' a.txt | sort -u | head -8\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
+      "name": "codex inventory tests",
+      "run": "pnpm test extensions/codex/src/app-server/native-subagent-inventory.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|refused retirement' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt\ngrep -q '\u2713.*does not restart refused retirement when the parent registers again' a.txt"
+    },
+    {
+      "name": "new tests fail on main",
+      "run": "git fetch -q --depth=1 https://github.com/openclaw/openclaw.git 91749f6430466e8e22aa09178eeb52e23ae64a39\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts\nfor t in \"src/plugin-sdk/agent-harness-completion.test.ts|gives up on refused retirement writes, also when the assignment registers again\" \"extensions/codex/src/app-server/native-subagent-inventory.test.ts|does not restart refused retirement when the parent registers again\"; do\n  if pnpm test \"${t%%|*}\" -t \"${t#*|}\" > a.txt 2>&1; then echo \"expected a failure\"; exit 1; fi\n  sed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\n  grep -E '\u00d7|Tests  |AssertionError' a.txt | sort -u | head -8\n  grep -qE 'Tests +1 failed \\| [0-9]+ skipped' a.txt\ndone"
+    },
+    {
+      "name": "new tests fail on the previous head",
+      "run": "git fetch -q --depth=1 https://github.com/shannon0430/openclaw.git ec61ed21429e412c84a564694427b3bf7879a445\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts\nfor t in \"src/plugin-sdk/agent-harness-completion.test.ts|gives up on refused retirement writes, also when the assignment registers again\" \"extensions/codex/src/app-server/native-subagent-inventory.test.ts|does not restart refused retirement when the parent registers again\"; do\n  if pnpm test \"${t%%|*}\" -t \"${t#*|}\" > a.txt 2>&1; then echo \"expected a failure\"; exit 1; fi\n  sed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\n  grep -E '\u00d7|Tests  |AssertionError' a.txt | sort -u | head -8\n  grep -qE 'Tests +1 failed \\| [0-9]+ skipped' a.txt\ndone"
+    },
+    {
+      "name": "announce and native subagent tests",
+      "run": "pnpm test src/agents/subagents/announce extensions/codex/src/app-server/native-subagent 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|Test Files' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
+    },
+    {
+      "name": "core types",
+      "run": "pnpm tsgo:core\npnpm tsgo:core:test"
+    },
+    {
+      "name": "extension types",
+      "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test"
+    },
+    {
+      "name": "lint, format",
+      "run": "node scripts/run-oxlint.mjs src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.test.ts extensions/codex/src/app-server/native-subagent-inventory.test.ts\nnode scripts/run-format.mts --check src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.test.ts extensions/codex/src/app-server/native-subagent-inventory.test.ts"
     }
   ]
 }
