@@ -121,6 +121,10 @@ it.runIf(process.env.OPENCLAW_QA_RETIREMENT_PROOF === "1")(
         .split("\n")
         .filter(Boolean)
         .map((line) => JSON.parse(line) as ProofEvent);
+    // Real retry waits are longer than the runner's no-output limit.
+    const heartbeat = setInterval(async () => {
+      console.log(`RETIREMENT_PROOF_WAITING events=${(await events()).length}`);
+    }, 60_000);
     const requests: string[] = [];
     let releaseChild: () => void = () => {};
     const childReleased = new Promise<void>((resolve) => {
@@ -361,6 +365,7 @@ it.runIf(process.env.OPENCLAW_QA_RETIREMENT_PROOF === "1")(
       console.log(`RETIREMENT_PROOF_GATEWAY_LOG_TAIL ${logs().slice(-6000)}`);
       throw error;
     } finally {
+      clearInterval(heartbeat);
       releaseChild();
       const stopped = await owner.stop();
       await sockets.close();
