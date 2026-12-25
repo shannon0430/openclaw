@@ -154,7 +154,7 @@ it.runIf(process.env.OPENCLAW_QA_RETIREMENT_PROOF === "1")(
       console.log(
         `RETIREMENT_PROOF_REQUEST ${JSON.stringify({ role, model, items: input.map(({ type }) => type) })}`,
       );
-      if (role === "parent" && !input.some(({ type }) => type === "function_call_output")) {
+      if (role === "parent" && !input.some((item) => item.call_id === "call_spawn")) {
         const tools = [
           ...flattenTools(body.tools),
           ...input.flatMap((item) =>
