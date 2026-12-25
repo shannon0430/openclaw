@@ -1,0 +1,50 @@
+# Runs focused checks for one of our upstream PR candidates on a disposable Linux runner.
+# Edit request.json on this branch and push. This branch is never merged anywhere.
+name: PR candidate check
+on:
+  push:
+    branches: [maint/pr-check]
+permissions:
+  contents: read
+concurrency:
+  group: pr-candidate-check
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      candidate: ${{ steps.read.outputs.candidate }}
+      checks: ${{ steps.read.outputs.checks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: read
+        run: |
+          jq -e '(.candidate | test("^[0-9a-f]{40}$")) and (.checks | length > 0) and all(.checks[]; (.name | type == "string") and (.run | type == "string"))' request.json
+          echo "candidate=$(jq -r .candidate request.json)" >> "$GITHUB_OUTPUT"
+          echo "checks=$(jq -c .checks request.json)" >> "$GITHUB_OUTPUT"
+          jq . request.json >> "$GITHUB_STEP_SUMMARY"
+  check:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.checks) }}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.candidate }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node-env
+      - name: Run check
+        env:
+          CHECK: ${{ matrix.run }}
+        run: |
+          git log -1 --format='candidate %H'
+          node --version
+          bash -euo pipefail -c "$CHECK"

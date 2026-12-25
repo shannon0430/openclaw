@@ -1,0 +1,18 @@
+{
+  "pr": 194802,
+  "candidate": "f75b7e6f953bb8446e101cbfea20bd49670f1af8",
+  "checks": [
+    {
+      "name": "owner tests",
+      "run": "pnpm test extensions/codex/src/app-server/dynamic-tool-build.test.ts --maxWorkers=1"
+    },
+    {
+      "name": "fails without the fix",
+      "run": "sed -i '/conversationRecall: params.conversationRecall,/d' extensions/codex/src/app-server/dynamic-tool-build.ts\ngit diff --exit-code --quiet extensions/codex/src/app-server/dynamic-tool-build.ts && exit 1\nif pnpm test extensions/codex/src/app-server/dynamic-tool-build.test.ts --maxWorkers=1 -t 'forwards memory/auth context' > out.txt 2>&1; then cat out.txt; echo 'expected a failure'; exit 1; fi\ngrep -E 'recall corpus=|Tests |AssertionError' out.txt | head -20\ngrep -q 'recall corpus=sessions' out.txt"
+    },
+    {
+      "name": "types, lint, format",
+      "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test\nnode scripts/run-oxlint.mjs --tsconfig extensions/tsconfig.json extensions/codex/src/app-server/dynamic-tool-build.ts extensions/codex/src/app-server/dynamic-tool-build.test.ts\nnode scripts/run-format.mts --check extensions/codex/src/app-server/dynamic-tool-build.ts extensions/codex/src/app-server/dynamic-tool-build.test.ts"
+    }
+  ]
+}
