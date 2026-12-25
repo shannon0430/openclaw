@@ -163,7 +163,7 @@ it.runIf(process.env.OPENCLAW_QA_RETIREMENT_PROOF === "1")(
         ];
         const spawn = tools.find(({ tool }) => tool.name === "spawn_agent");
         if (!spawn) {
-          const names = tools.map(({ tool, namespace }) => `${namespace ?? ""}/${tool.name}`);
+          const names = tools.map(({ tool, namespace }) => `${namespace ?? ""}/${tool.name ?? tool.type}`);
           console.log(`RETIREMENT_PROOF_NO_SPAWN ${JSON.stringify(names)}`);
           throw new Error("spawn_agent is unavailable");
         }
@@ -197,11 +197,7 @@ it.runIf(process.env.OPENCLAW_QA_RETIREMENT_PROOF === "1")(
         if (req.method === "GET" && req.url?.startsWith("/v1/models")) {
           writeJson(res, 200, {
             data: [{ id: "gpt-5.6-luna", object: "model" }],
-            models: listMockCodexModelInfos().map((model) => ({
-              ...model,
-              supports_search_tool: false,
-              multi_agent_version: "v1",
-            })),
+            models: listMockCodexModelInfos(),
           });
         } else if (req.method === "POST" && req.url === "/v1/responses") {
           const body = JSON.parse(await readBody(req)) as Record<string, unknown>;

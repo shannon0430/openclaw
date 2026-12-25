@@ -96,3 +96,13 @@ edit(
         ),
     ],
 )
+
+# Fixture model catalog: offer the native spawn tool directly, as the published catalog does for v1.
+path = "extensions/qa-lab/src/providers/shared/mock-model-config.ts"
+text = open(path).read()
+old = "    supports_search_tool: true,\n"
+if text.count(old) != 1:
+    sys.exit("mock model catalog changed")
+open(path, "w").write(
+    text.replace(old, '    supports_search_tool: false,\n    multi_agent_version: "v1",\n')
+)
