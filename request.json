@@ -1,26 +1,18 @@
 {
-  "pr": 210715,
-  "candidate": "203f8d9cb6a490ce19949e77ce271797ff53c3a1",
+  "pr": 203515,
+  "candidate": "816b45e54c347ff711f76fa8cdaec368e3c414b7",
   "checks": [
     {
       "name": "owner tests",
-      "run": "pnpm test extensions/slack/src/delivery-trace.test.ts src/auto-reply/reply/prompt-prelude.test.ts src/auto-reply/source-reply-delivery-mode.test.ts --maxWorkers=2"
+      "run": "pnpm test src/infra/client-credential-store.darwin-acl.test.ts $(ls src/infra/client-credential-store*.test.ts | grep -v darwin-acl | tr '\\n' ' ') --maxWorkers=2"
     },
     {
       "name": "fails without the fix",
-      "run": "sed -i '/nativeProgressCard: progress.useNativeProgressStreaming/d' extensions/slack/src/monitor/message-handler/dispatch.ts\nsed -i 's/if (opts?.nativeProgressCard \\&\\& !isBareSessionReset)/if (false)/' src/auto-reply/reply/get-reply-run-context.ts\ntest \"$(git diff --name-only | wc -l)\" = 2\nif pnpm test extensions/slack/src/delivery-trace.test.ts > a.txt 2>&1; then echo 'dispatch trace expected a failure'; exit 1; fi\nif pnpm test src/auto-reply/reply/prompt-prelude.test.ts > b.txt 2>&1; then echo 'prompt prelude expected a failure'; exit 1; fi\ngrep -hE '\u00d7|Tests  |AssertionError' a.txt b.txt | head -30\ngrep -q 'progress-native-unified' a.txt && grep -q 'native task card' b.txt"
+      "run": "sed -i 's/if (acl.kind === \"unknown\")/if (false)/' src/infra/client-credential-store.ts\ngit diff --quiet src/infra/client-credential-store.ts && exit 1\nif pnpm test src/infra/client-credential-store.darwin-acl.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\ngrep -E '\u2713|\u00d7|Tests  |AssertionError' a.txt | head -20\ngrep -q 'helper-unavailable' a.txt"
     },
     {
-      "name": "extension types",
-      "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test"
-    },
-    {
-      "name": "core types",
-      "run": "pnpm tsgo:core\npnpm tsgo:core:test"
-    },
-    {
-      "name": "format, docs, prompt snapshots",
-      "run": "node scripts/run-format.mts --check extensions/slack/src/monitor/message-handler/dispatch.ts src/auto-reply/get-reply-options.types.ts src/auto-reply/reply/get-reply-run-context.ts src/auto-reply/source-reply-delivery-mode.ts extensions/slack/src/delivery-trace.test.ts src/auto-reply/reply/prompt-prelude.test.ts src/auto-reply/source-reply-delivery-mode.test.ts\npnpm format:docs:check\nnode scripts/check-docs-mdx.mjs docs README.md\npnpm prompt:snapshots:check"
+      "name": "core types, lint, format",
+      "run": "pnpm tsgo:core\npnpm tsgo:core:test\nnode scripts/run-oxlint.mjs src/infra/client-credential-store.ts src/infra/client-credential-store.darwin-acl.test.ts\nnode scripts/run-format.mts --check src/infra/client-credential-store.ts src/infra/client-credential-store.darwin-acl.test.ts"
     }
   ]
 }
