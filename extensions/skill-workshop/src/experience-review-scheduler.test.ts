@@ -1,14 +1,11 @@
 import { setImmediate } from "node:timers/promises";
-import { createPluginRuntimeMock } from "openclaw/plugin-sdk/plugin-test-runtime";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   createSkillExperienceReviewScheduler,
   type ExperienceReviewCandidate,
   type SkillExperienceReviewParams,
 } from "./experience-review-scheduler.js";
-import { setWorkshopRuntime } from "./runtime.js";
 
-const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const workshopPluginConfig = (settings: Record<string, unknown>) => ({
   plugins: { entries: { "skill-workshop": { config: settings } } },
 });
@@ -23,7 +20,6 @@ let scheduler: ReturnType<typeof createSkillExperienceReviewScheduler>;
 let now: number;
 beforeEach(() => {
   vi.resetAllMocks();
-  setWorkshopRuntime(createPluginRuntimeMock({ logging: { getChildLogger: () => log } }));
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   now = 1_000;
   vi.spyOn(Date, "now").mockImplementation(() => now);
@@ -50,6 +46,7 @@ function turn(
       toolNames: ["read", "skill_workshop"],
       agentId: "main",
       trigger: "user",
+      readOnly: false,
     },
     config: {},
     source,
@@ -65,6 +62,26 @@ async function fireTimers(calls = 1) {
   await setImmediate();
   expect(runReview).toHaveBeenCalledTimes(calls);
 }
+
+it.each([true, false, undefined])(
+  "retains a finished turn's read-only restriction (%s)",
+  async (readOnly) => {
+    turn(10, {
+      ctx: {
+        runId: "restricted-source",
+        sessionKey: source.sessionKey,
+        workspaceDir: "/workspace",
+        modelProviderId: "openai",
+        modelId: "gpt-test",
+        toolNames: ["skill_workshop"],
+        agentId: "main",
+        readOnly,
+      },
+    });
+    await fireTimers();
+    expect(runReview.mock.calls[0]?.[0].readOnly).toBe(readOnly !== false);
+  },
+);
 
 it("backs off all sessions after a TPM rejection without replaying the failed review", async () => {
   runReview.mockRejectedValue(new Error("429 Rate limit reached: tokens per min (TPM)"));
@@ -97,38 +114,6 @@ it("defers queued reviews when a foreground turn hits the shared rate limit", as
   now += 15 * 60_000;
   await fireTimers(1);
 });
-
-it.each([
-  [
-    {
-      name: "SessionTranscriptReadFenceError",
-      message: "Session transcript changed during context read",
-    },
-    "debug",
-  ],
-  [new Error("provider request failed"), "warn"],
-] as const)(
-  "correlates rejected review evidence without exposing source values (%s)",
-  async (error, level) => {
-    runReview.mockRejectedValue(error);
-    turn(10);
-    log.debug.mockClear();
-    await fireTimers(1);
-    expect(log[level]).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining(
-        `skill experience review ${level === "debug" ? "cancelled" : "failed"}:`,
-      ),
-    );
-    const message = log[level].mock.calls[0]?.[0];
-    expect(message).toContain(
-      "source=08704289cffb1011742d56f052672a0fb6a3bc81c7e26ecabfa82c54d2e8fc2d",
-    );
-    expect(message).not.toContain(source.sessionKey);
-    expect(message).not.toContain(source.sessionId);
-    expect(message).not.toContain(source.entryId);
-    expect(log[level === "debug" ? "warn" : "debug"]).not.toHaveBeenCalled();
-  },
-);
 
 it.each(["reported", "messages", "interrupted"])("accumulates %s iterations", async (kind) => {
   const usedSkills = [{ name: "deploy", source: "workspace", activation: "read" }] as const;

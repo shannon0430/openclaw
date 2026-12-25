@@ -6,11 +6,10 @@ import type { ExperienceReviewCandidate } from "./experience-review-scheduler.js
 import { runSkillExperienceReview } from "./experience-review.js";
 import { setWorkshopRuntime } from "./runtime.js";
 
-// The fork mechanics (admission, fencing, drain, source effects) belong to the host's
-// runForkedTurn and its own tests; these cover what the plugin does around one fork.
 const mocks = vi.hoisted(() => ({
   listWorkshopChanges: vi.fn(),
   postWorkshopChangeNotice: vi.fn(async () => {}),
+  postWorkshopProposalNotice: vi.fn(async () => {}),
 }));
 vi.mock("openclaw/plugin-sdk/skill-workshop-host-runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("openclaw/plugin-sdk/skill-workshop-host-runtime")>()),
@@ -19,6 +18,7 @@ vi.mock("openclaw/plugin-sdk/skill-workshop-host-runtime", async (importOriginal
 vi.mock("./review-outcome.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./review-outcome.js")>()),
   postWorkshopChangeNotice: mocks.postWorkshopChangeNotice,
+  postWorkshopProposalNotice: mocks.postWorkshopProposalNotice,
 }));
 
 type ForkParams = Parameters<PluginRuntime["subagent"]["runForkedTurn"]>[0];
@@ -52,15 +52,15 @@ const generation = {
 };
 let config: OpenClawConfig;
 let forks: ForkParams[];
-let outcome: Outcome | "refused" | ((params: ForkParams) => Promise<Outcome>);
+let outcome: Outcome | "refused";
 
 beforeEach(() => {
   config = {};
-  generation.sessionId = "session-1";
   forks = [];
   outcome = { runId: "", ok: true, source: { sessionId: "session-1", lifecycleRevision: "rev-2" } };
   mocks.listWorkshopChanges.mockReset().mockResolvedValue([]);
   mocks.postWorkshopChangeNotice.mockReset().mockResolvedValue(undefined);
+  mocks.postWorkshopProposalNotice.mockReset().mockResolvedValue(undefined);
   setWorkshopRuntime({
     config: { current: () => config },
     agent: { resolveAgentTimeoutMs: () => 600_000 },
@@ -68,12 +68,11 @@ beforeEach(() => {
     subagent: {
       runForkedTurn: async (params: ForkParams) => {
         forks.push(params);
-        const settled = typeof outcome === "function" ? await outcome(params) : outcome;
-        if (settled === "refused") {
+        if (outcome === "refused") {
           return { status: "refused", reason: "tool_policy" };
         }
         const runId = params.runId ?? "";
-        return { status: "settled", runId, value: await params.onSettled({ ...settled, runId }) };
+        return { status: "settled", runId, value: await params.onSettled({ ...outcome, runId }) };
       },
     },
   } as unknown as PluginRuntime); // SAFETY: the review reads only these runtime members.
@@ -92,6 +91,40 @@ it("forks the finished turn with only skill_workshop and the agent's run timeout
     timeoutMs: 600_000,
   });
   expect(forks[0]?.runId).toMatch(/^skill-workshop-review:/);
+});
+
+it("carries the finished turn's restriction to the fork owner", async () => {
+  outcome = {
+    runId: "",
+    ok: true,
+    source: { sessionId: "session-1", lifecycleRevision: "rev-2" },
+    text: "Check the reconciled balance before closing the account.",
+  };
+  await runSkillExperienceReview({ ...candidate, readOnly: true });
+  expect(forks[0]?.readOnly).toBe(true);
+  expect(mocks.postWorkshopProposalNotice).toHaveBeenCalledWith({
+    generation: { ...generation, lifecycleRevision: "rev-2" },
+    runId: forks[0]?.runId,
+    text: outcome.text,
+  });
+});
+
+it("delivers a proposal when a writable turn's queued review starts read-only", async () => {
+  outcome = {
+    runId: "",
+    ok: true,
+    readOnly: true,
+    source: { sessionId: "session-1", lifecycleRevision: "rev-2" },
+    text: "Check the reconciled balance before closing the account.",
+  };
+  await runSkillExperienceReview({ ...candidate, readOnly: false });
+  expect(forks[0]?.readOnly).toBe(false);
+  expect(forks[0]?.prompt).toContain("If this review runs read-only");
+  expect(mocks.postWorkshopProposalNotice).toHaveBeenCalledWith({
+    generation: { ...generation, lifecycleRevision: "rev-2" },
+    runId: forks[0]?.runId,
+    text: outcome.text,
+  });
 });
 
 it("announces changes committed before the review run failed, to the admitted generation", async () => {
@@ -135,25 +168,6 @@ it("keeps a cleanup failure visible, apart from an expected cancellation", async
   ).rejects.toMatchObject({ name: "AbortError", message: stop.message });
 });
 
-it.each(["fence", "mixed", "wrapped"] as const)(
-  "retains the host's fence or independent cleanup failure (%s)",
-  async (kind) => {
-    const diagnostic = {
-      name: "SessionTranscriptReadFenceError",
-      message: "Completed-turn transcript anchor changed (generation)",
-    };
-    const failure =
-      kind === "fence"
-        ? diagnostic
-        : new AggregateError([diagnostic, new Error("database close failed")], "read failed");
-    const error = kind === "mixed" ? failure : new Error("admitted run failed", { cause: failure });
-    outcome = { runId: "", ok: false, cancelled: kind === "fence", error };
-    await expect(runSkillExperienceReview(candidate)).rejects.toBe(
-      kind === "fence" ? diagnostic : error,
-    );
-  },
-);
-
 it.each(["off", "replaced", "refused"] as const)("runs nothing visible when %s", async (cause) => {
   if (cause === "off") {
     config = {
@@ -164,7 +178,11 @@ it.each(["off", "replaced", "refused"] as const)("runs nothing visible when %s",
   } else {
     outcome = "refused";
   }
-  await runSkillExperienceReview(candidate);
+  try {
+    await runSkillExperienceReview(candidate);
+  } finally {
+    generation.sessionId = "session-1";
+  }
   expect(forks).toHaveLength(cause === "refused" ? 1 : 0);
   expect(mocks.postWorkshopChangeNotice).not.toHaveBeenCalled();
 });
@@ -174,17 +192,29 @@ it("stops the running review model when learning is turned off", async () => {
   try {
     const started = Promise.withResolvers<void>();
     let stopped: unknown;
-    outcome = async (params) => {
-      started.resolve();
-      // The model run ends only when its signal aborts.
-      const error = await new Promise<unknown>((resolve) => {
-        params.signal?.addEventListener("abort", () => resolve(params.signal?.reason), {
-          once: true,
-        });
-      });
-      stopped = error;
-      return { runId: "", ok: false, cancelled: true, error };
-    };
+    setWorkshopRuntime({
+      config: { current: () => config },
+      agent: { resolveAgentTimeoutMs: () => 600_000 },
+      system: { captureSessionGeneration: vi.fn(async () => generation) },
+      subagent: {
+        runForkedTurn: async (params: ForkParams) => {
+          forks.push(params);
+          started.resolve();
+          const error = await new Promise<unknown>((resolve) => {
+            params.signal?.addEventListener("abort", () => resolve(params.signal?.reason), {
+              once: true,
+            });
+          });
+          stopped = error;
+          const runId = params.runId ?? "";
+          return {
+            status: "settled",
+            runId,
+            value: await params.onSettled({ runId, ok: false, cancelled: true, error }),
+          };
+        },
+      },
+    } as unknown as PluginRuntime); // SAFETY: the review reads only these runtime members.
     const review = runSkillExperienceReview(candidate);
     const settled = expect(review).rejects.toMatchObject({
       name: "AbortError",

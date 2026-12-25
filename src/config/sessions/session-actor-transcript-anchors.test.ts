@@ -116,29 +116,17 @@ it("refuses replay when the writer or selected session has changed", () => {
 
 it("rejects a rewritten completed-turn anchor and changed exact replay context", () => {
   const { hot, user, read } = fixture();
-  expect(() =>
-    read(
-      { entryIds: [], contextValidation: { through: { ...user, generation: "old-generation" } } },
-      hot,
-      null,
-    ),
-  ).toThrow(
-    expect.objectContaining({
-      name: "SessionTranscriptReadFenceError",
-      message: "Completed-turn transcript anchor changed (generation)",
-    }),
+  const through = { ...user, generation: "old-generation" };
+  expect(() => read({ entryIds: [], contextValidation: { through } }, hot, null)).toThrow(
+    new SessionTranscriptReadFenceError("Completed-turn transcript anchor changed (generation)"),
   );
-  expect(() =>
-    read(
-      {
-        entryIds: [],
-        replayValidation: { allowInitial: false },
-        contextValidation: { version: { generation: "generation", rawSeq: 3, updatedAt: 1 } },
-      },
-      hot,
-      null,
-    ),
-  ).toThrow(SessionTranscriptReadFenceError);
+  const replay = {
+    replayValidation: { allowInitial: false },
+    contextValidation: { version: { generation: "generation", rawSeq: 3, updatedAt: 1 } },
+  };
+  expect(() => read({ entryIds: [], ...replay }, hot, null)).toThrow(
+    SessionTranscriptReadFenceError,
+  );
 });
 
 it("leaves incomplete suffixes, reset visibility, and invalidated anchors to the reader", () => {
