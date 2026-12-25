@@ -1,46 +1,10 @@
 {
   "pr": 210678,
-  "candidate": "4ef5be97458a5f420fd89c515ddca3f6efa73c01",
+  "candidate": "5479220e280a7f95727ad17bb6cb942a65c31767",
   "checks": [
     {
-      "name": "answer below own post",
-      "run": "pnpm test extensions/slack/src/delivery-trace.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'own message|Tests  |\u00d7|Error' | head -40\ntest \"$(grep -cE \"\u2713.*own message in the thread\" a.txt)\" -eq 5"
-    },
-    {
-      "name": "fails without the fix",
-      "run": "sed -i 's/!delivery.ownMessageBelowStream \\&\\& //' extensions/slack/src/monitor/message-handler/dispatch-progress.ts\ntest \"$(git diff --name-only)\" = extensions/slack/src/monitor/message-handler/dispatch-progress.ts\nif pnpm test extensions/slack/src/delivery-trace.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '\u00d7|Tests  ' a.txt | sort -u | head -20\ntest \"$(grep '\u00d7' a.txt | grep -c 'puts the final answer below')\" -ge 3\ntest \"$(grep '\u00d7' a.txt | grep -c 'keeps the final answer in')\" -eq 0"
-    },
-    {
-      "name": "review cases fail on the previous head",
-      "run": "git fetch -q --depth=1 https://github.com/shannon0430/openclaw.git d5d7ecf9e6941756ef4aab10e9199f1878daacb9\ngit checkout -q FETCH_HEAD -- extensions/slack/src/send.ts extensions/slack/src/draft-message-boundaries.ts\nif pnpm test extensions/slack/src/delivery-trace.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '\u00d7|Tests  ' a.txt | sort -u | head -20\ntest \"$(grep '\u00d7' a.txt | grep -c 'first part of a note')\" -ge 1\ntest \"$(grep '\u00d7' a.txt | grep -c 'creates after the note')\" -ge 1\ntest \"$(grep '\u00d7' a.txt | grep -cE 'below a note|buttons|outside the thread')\" -eq 0"
-    },
-    {
-      "name": "file case fails on the previous head",
-      "run": "git fetch -q --depth=1 https://github.com/shannon0430/openclaw.git 9b12b845b80de11c92ab88da3b81eee84e8a684f\ngit checkout -q FETCH_HEAD -- extensions/slack/src/send.ts extensions/slack/src/draft-message-boundaries.ts\nif pnpm test extensions/slack/src/send.upload.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '\u00d7|Tests  ' a.txt | sort -u | head -20\ngrep -qE 'Tests +1 failed' a.txt\ntest \"$(grep '\u00d7' a.txt | grep -c 'uploaded file ID')\" -ge 1"
-    },
-    {
-      "name": "extension types",
-      "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test"
-    },
-    {
       "name": "lint, format, docs",
-      "run": "node scripts/run-oxlint.mjs extensions/slack/src/draft-message-boundaries.ts extensions/slack/src/send.ts extensions/slack/src/monitor/message-handler/dispatch-streaming.ts extensions/slack/src/monitor/message-handler/dispatch-progress.ts extensions/slack/src/delivery-trace.test.ts extensions/slack/src/send.upload.test.ts\nnode scripts/run-format.mts --check extensions/slack/src/draft-message-boundaries.ts extensions/slack/src/send.ts extensions/slack/src/monitor/message-handler/dispatch-streaming.ts extensions/slack/src/monitor/message-handler/dispatch-progress.ts extensions/slack/src/delivery-trace.test.ts extensions/slack/src/send.upload.test.ts docs/channels/slack/messaging.md"
-    },
-    {
-      "name": "slack tests 1 of 4",
-      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==0')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
-    },
-    {
-      "name": "slack tests 2 of 4",
-      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==1')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
-    },
-    {
-      "name": "slack tests 3 of 4",
-      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==2')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
-    },
-    {
-      "name": "slack tests 4 of 4",
-      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==3')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
+      "run": "git fetch -q --depth=1 https://github.com/shannon0430/openclaw.git 4ef5be97458a5f420fd89c515ddca3f6efa73c01\ntest \"$(git diff --name-only FETCH_HEAD HEAD)\" = docs/channels/slack/messaging.md\nnode scripts/run-oxlint.mjs extensions/slack/src/draft-message-boundaries.ts extensions/slack/src/send.ts extensions/slack/src/monitor/message-handler/dispatch-streaming.ts extensions/slack/src/monitor/message-handler/dispatch-progress.ts extensions/slack/src/delivery-trace.test.ts extensions/slack/src/send.upload.test.ts\nnode scripts/run-format.mts --check extensions/slack/src/draft-message-boundaries.ts extensions/slack/src/send.ts extensions/slack/src/monitor/message-handler/dispatch-streaming.ts extensions/slack/src/monitor/message-handler/dispatch-progress.ts extensions/slack/src/delivery-trace.test.ts extensions/slack/src/send.upload.test.ts docs/channels/slack/messaging.md"
     }
   ]
 }
