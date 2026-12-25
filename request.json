@@ -1,34 +1,10 @@
 {
-  "pr": 200947,
-  "candidate": "ec61ed21429e412c84a564694427b3bf7879a445",
+  "pr": 177555,
+  "candidate": "4e3726e41704f69f46ab1d70f2c5e602a2c70e4f",
   "checks": [
     {
-      "name": "completion tests",
-      "run": "pnpm test src/plugin-sdk/agent-harness-completion.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|retirement' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt\ngrep -q '\u2713.*releases native custody after the bounded retirement persistence budget' a.txt"
-    },
-    {
-      "name": "codex inventory tests",
-      "run": "pnpm test extensions/codex/src/app-server/native-subagent-inventory.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|stops retrying retirement' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt\ngrep -q '\u2713.*stops retrying retirement after persistent write failures' a.txt"
-    },
-    {
-      "name": "fails without the fix",
-      "run": "git fetch -q --depth=1 https://github.com/openclaw/openclaw.git 91749f6430466e8e22aa09178eeb52e23ae64a39\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts\nfor t in src/plugin-sdk/agent-harness-completion.test.ts extensions/codex/src/app-server/native-subagent-inventory.test.ts; do\n  if pnpm test $t > a.txt 2>&1; then echo \"expected a failure in $t\"; exit 1; fi\n  sed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\n  grep -E '\u00d7|Tests  ' a.txt | sort -u | head -8\n  grep -qE 'Tests +1 failed' a.txt\ndone"
-    },
-    {
-      "name": "related announce tests",
-      "run": "pnpm test src/agents/subagents/announce 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|Test Files' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
-    },
-    {
-      "name": "core types",
-      "run": "pnpm tsgo:core\npnpm tsgo:core:test"
-    },
-    {
-      "name": "extension types",
-      "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test"
-    },
-    {
-      "name": "lint, format",
-      "run": "node scripts/run-oxlint.mjs src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts src/plugin-sdk/agent-harness-completion.test.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts extensions/codex/src/app-server/native-subagent-inventory.test.ts\nnode scripts/run-format.mts --check src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts src/plugin-sdk/agent-harness-completion.test.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts extensions/codex/src/app-server/native-subagent-inventory.test.ts"
+      "name": "generate",
+      "run": "pnpm config:channels:gen > gen.log 2>&1 || { tail -30 gen.log; exit 1; }\npnpm config:docs:gen > gen.log 2>&1 || { tail -30 gen.log; exit 1; }\nnode scripts/run-format.mts --write extensions/slack/src/monitor/message-handler/prepare.ts extensions/slack/src/monitor/message-handler/prepare.bot-threads.test.ts extensions/slack/src/config-ui-hints.ts extensions/slack/src/monitor/channel-config.ts extensions/slack/src/config-schema.test.ts src/gateway/config-reload.telegram-policy.test.ts docs/channels/slack/access-control.md\ngit diff --stat\necho PATCH-BEGIN\ngit diff --binary | gzip -9 | base64 -w 200\necho PATCH-END"
     }
   ]
 }
