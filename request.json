@@ -1,46 +1,14 @@
 {
-  "pr": 177555,
-  "candidate": "afa834d30ad0099b08539dc51428686a4896f51d",
+  "pr": 200947,
+  "candidate": "ec61ed21429e412c84a564694427b3bf7879a445",
   "checks": [
     {
-      "name": "bot admission, schema tests",
-      "run": "pnpm test extensions/slack/src/monitor/message-handler/prepare.bot-threads.test.ts extensions/slack/src/config-schema.test.ts 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
+      "name": "new tests alone fail without the fix",
+      "run": "git fetch -q --depth=1 https://github.com/openclaw/openclaw.git 91749f6430466e8e22aa09178eeb52e23ae64a39\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts\nfor t in \"src/plugin-sdk/agent-harness-completion.test.ts|releases native custody after the bounded retirement persistence budget\" \"extensions/codex/src/app-server/native-subagent-inventory.test.ts|stops retrying retirement after persistent write failures\"; do\n  if pnpm test \"${t%%|*}\" -t \"${t#*|}\" > a.txt 2>&1; then echo \"expected a failure\"; exit 1; fi\n  sed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\n  grep -E '\u00d7|Tests  |AssertionError|Error:' a.txt | sort -u | head -8\n  grep -qE 'Tests +1 failed \\| [0-9]+ skipped' a.txt\ndone"
     },
     {
-      "name": "gateway reload tests",
-      "run": "pnpm test src/gateway/config-reload.telegram-policy.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|requireExplicitBotMention' | head -30\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
-    },
-    {
-      "name": "all slack tests",
-      "run": "pnpm test extensions/slack 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |\u00d7|Test Files' | head -40\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
-    },
-    {
-      "name": "fails without the gate",
-      "run": "git fetch -q --depth=1 https://github.com/openclaw/openclaw.git 91749f6430466e8e22aa09178eeb52e23ae64a39\ngit checkout -q FETCH_HEAD -- extensions/slack/src/monitor/message-handler/prepare.ts\nif pnpm test extensions/slack/src/monitor/message-handler/prepare.bot-threads.test.ts > a.txt 2>&1; then echo \"expected failures\"; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '\u00d7|Tests  ' a.txt | sort -u | head -20\ngrep -qE 'Tests +[0-9]+ failed' a.txt"
-    },
-    {
-      "name": "real gateway",
-      "run": "git fetch -q --depth=1 https://github.com/shannon0430/openclaw.git 7e5789f88136684b32f1d86575a8624ae43830c5\ngit show FETCH_HEAD:test/e2e/qa-lab/runtime/slack-strict-bot-gateway.e2e.test.ts > test/e2e/qa-lab/runtime/slack-strict-bot-gateway.e2e.test.ts\npnpm build qaRuntime > build.log 2>&1 || { tail -60 build.log; exit 1; }\nOPENCLAW_QA_SLACK_STRICT_E2E=1 OPENCLAW_E2E_VERBOSE=1 node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts test/e2e/qa-lab/runtime/slack-strict-bot-gateway.e2e.test.ts 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tail -60 | cut -c1-400\ncat .artifacts/slack-strict-gateway/*/verdict.json\ngrep -q '\"passed\": true' .artifacts/slack-strict-gateway/*/verdict.json"
-    },
-    {
-      "name": "core types",
-      "run": "pnpm tsgo:core\npnpm tsgo:core:test"
-    },
-    {
-      "name": "extension types",
-      "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test"
-    },
-    {
-      "name": "generated config",
-      "run": "pnpm config:docs:check\npnpm config:channels:check\npnpm config:schema:check"
-    },
-    {
-      "name": "docs",
-      "run": "pnpm check:docs"
-    },
-    {
-      "name": "lint, format",
-      "run": "node scripts/run-oxlint.mjs extensions/slack/src/channel.setup.ts extensions/slack/src/config-schema.ts extensions/slack/src/config-schema.test.ts extensions/slack/src/config-ui-hints.ts extensions/slack/src/monitor/channel-config.ts extensions/slack/src/monitor/message-handler/prepare.ts extensions/slack/src/monitor/message-handler/prepare.bot-threads.test.ts src/config/types.slack.ts src/gateway/config-reload.telegram-policy.test.ts\nnode scripts/run-format.mts --check extensions/slack/src/channel.setup.ts extensions/slack/src/config-schema.ts extensions/slack/src/config-schema.test.ts extensions/slack/src/config-ui-hints.ts extensions/slack/src/monitor/channel-config.ts extensions/slack/src/monitor/message-handler/prepare.ts extensions/slack/src/monitor/message-handler/prepare.bot-threads.test.ts src/config/types.slack.ts src/gateway/config-reload.telegram-policy.test.ts"
+      "name": "main passes its own inventory tests",
+      "run": "git fetch -q --depth=1 https://github.com/openclaw/openclaw.git 91749f6430466e8e22aa09178eeb52e23ae64a39\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts\ngit checkout -q FETCH_HEAD -- extensions/codex/src/app-server/native-subagent-inventory.test.ts\npnpm test extensions/codex/src/app-server/native-subagent-inventory.test.ts > a.txt 2>&1 || true\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '\u00d7|Tests  ' a.txt | sort -u | head -8\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
     }
   ]
 }
