@@ -1,46 +1,46 @@
 {
-  "pr": 200947,
-  "candidate": "af40b38c04b2e389999bdb9af5b7116d7623584e",
+  "pr": 210678,
+  "candidate": "5479220e280a7f95727ad17bb6cb942a65c31767",
   "checks": [
     {
-      "name": "completion tests",
-      "run": "pnpm test src/plugin-sdk/agent-harness-completion.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |×|refused retirement' | head -30\ntest \"$(grep -c '×' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt\ngrep -q '✓.*gives up on refused retirement writes, also when the assignment registers again' a.txt\ngrep -q '✓.*keeps retrying cleanup when a receipt arrives after refused retirement writes' a.txt"
+      "name": "answer below own post",
+      "run": "pnpm test extensions/slack/src/delivery-trace.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'own message|Tests  |×|Error' | head -40\ntest \"$(grep -cE \"✓.*own message in the thread\" a.txt)\" -eq 5"
     },
     {
-      "name": "codex inventory tests",
-      "run": "pnpm test extensions/codex/src/app-server/native-subagent-inventory.test.ts --reporter=verbose 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee a.txt | grep -E 'Tests  |×|refused retirement' | head -30\ntest \"$(grep -c '×' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt\ngrep -q '✓.*does not restart refused retirement when the parent registers again' a.txt"
+      "name": "fails without the fix",
+      "run": "sed -i 's/!delivery.ownMessageBelowStream \\&\\& //' extensions/slack/src/monitor/message-handler/dispatch-progress.ts\ntest \"$(git diff --name-only)\" = extensions/slack/src/monitor/message-handler/dispatch-progress.ts\nif pnpm test extensions/slack/src/delivery-trace.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '×|Tests  ' a.txt | sort -u | head -20\ntest \"$(grep '×' a.txt | grep -c 'puts the final answer below')\" -ge 3\ntest \"$(grep '×' a.txt | grep -c 'keeps the final answer in')\" -eq 0"
     },
     {
-      "name": "new tests fail on main",
-      "run": "git fetch -q --depth=1 https://github.com/openclaw/openclaw.git 91749f6430466e8e22aa09178eeb52e23ae64a39\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.ts extensions/codex/src/app-server/native-subagent-completion-delivery.ts\nfor t in \"src/plugin-sdk/agent-harness-completion.test.ts|gives up on refused retirement writes, also when the assignment registers again\" \"extensions/codex/src/app-server/native-subagent-inventory.test.ts|does not restart refused retirement when the parent registers again\"; do\n  if pnpm test \"${t%%|*}\" -t \"${t#*|}\" > a.txt 2>&1; then echo \"expected a failure\"; exit 1; fi\n  sed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\n  grep -E '×|Tests  |AssertionError' a.txt | sort -u | head -8\n  grep -qE 'Tests +1 failed \\| [0-9]+ skipped' a.txt\ndone"
+      "name": "review cases fail on the previous head",
+      "run": "git fetch -q --depth=1 https://github.com/shannon0430/openclaw.git d5d7ecf9e6941756ef4aab10e9199f1878daacb9\ngit checkout -q FETCH_HEAD -- extensions/slack/src/send.ts extensions/slack/src/draft-message-boundaries.ts\nif pnpm test extensions/slack/src/delivery-trace.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '×|Tests  ' a.txt | sort -u | head -20\ntest \"$(grep '×' a.txt | grep -c 'first part of a note')\" -ge 1\ntest \"$(grep '×' a.txt | grep -c 'creates after the note')\" -ge 1\ntest \"$(grep '×' a.txt | grep -cE 'below a note|buttons|outside the thread')\" -eq 0"
     },
     {
-      "name": "late receipt test: fails on the previous head, passes on main",
-      "run": "git fetch -q --depth=1 https://github.com/shannon0430/openclaw.git ec61c0d2aeeddeef68770160e26911b019237fcc\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts\nif pnpm test src/plugin-sdk/agent-harness-completion.test.ts -t \"keeps retrying cleanup when a receipt arrives after refused retirement writes\" > a.txt 2>&1; then echo \"expected a failure\"; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '×|Tests  |AssertionError' a.txt | sort -u | head -8\ngrep -qE 'Tests +1 failed \\| [0-9]+ skipped' a.txt\ngit fetch -q --depth=1 https://github.com/openclaw/openclaw.git 91749f6430466e8e22aa09178eeb52e23ae64a39\ngit checkout -q FETCH_HEAD -- src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts\npnpm test src/plugin-sdk/agent-harness-completion.test.ts -t \"keeps retrying cleanup when a receipt arrives after refused retirement writes\" 2>&1 | sed 's/\\x1b\\[[0-9;]*m//g' | tee b.txt | grep -E '×|Tests  '\ngrep -qE 'Tests +1 passed \\| [0-9]+ skipped' b.txt"
-    },
-    {
-      "name": "announce tests",
-      "run": "pnpm test src/agents/subagents/announce > a.raw 2>&1 || true\nsed 's/\\x1b\\[[0-9;]*m//g' a.raw > a.txt\ngrep -E 'Tests  |×|Test Files' a.txt | head -30\ntail -5 a.txt | cut -c1-300\ntest \"$(grep -c '×' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
-    },
-    {
-      "name": "native subagent tests",
-      "run": "pnpm test extensions/codex/src/app-server/native-subagent-completion-delivery.contention.test.ts extensions/codex/src/app-server/native-subagent-completion-publication.test.ts extensions/codex/src/app-server/native-subagent-delivery-receipts.test.ts extensions/codex/src/app-server/native-subagent-history-recovery.test.ts extensions/codex/src/app-server/native-subagent-input-scope.test.ts extensions/codex/src/app-server/native-subagent-inventory.retirement.test.ts extensions/codex/src/app-server/native-subagent-inventory.settlement.test.ts extensions/codex/src/app-server/native-subagent-monitor.cancellation.test.ts extensions/codex/src/app-server/native-subagent-monitor.completion-delivery.test.ts extensions/codex/src/app-server/native-subagent-monitor.custody.test.ts extensions/codex/src/app-server/native-subagent-monitor.direct-authority.test.ts extensions/codex/src/app-server/native-subagent-monitor.parent-retention.test.ts extensions/codex/src/app-server/native-subagent-monitor.release-retry.test.ts extensions/codex/src/app-server/native-subagent-monitor.test.ts extensions/codex/src/app-server/native-subagent-monitor.wait-projection.test.ts extensions/codex/src/app-server/native-subagent-notification.test.ts extensions/codex/src/app-server/native-subagent-submission-store.test.ts > a.raw 2>&1 || true\nsed 's/\\x1b\\[[0-9;]*m//g' a.raw > a.txt\ngrep -E 'Tests  |×|Test Files' a.txt | head -30\ntail -5 a.txt | cut -c1-300\ntest \"$(grep -c '×' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
-    },
-    {
-      "name": "core types",
-      "run": "pnpm tsgo:core\npnpm tsgo:core:test"
+      "name": "file case fails on the previous head",
+      "run": "git fetch -q --depth=1 https://github.com/shannon0430/openclaw.git 9b12b845b80de11c92ab88da3b81eee84e8a684f\ngit checkout -q FETCH_HEAD -- extensions/slack/src/send.ts extensions/slack/src/draft-message-boundaries.ts\nif pnpm test extensions/slack/src/send.upload.test.ts > a.txt 2>&1; then echo 'expected a failure'; exit 1; fi\nsed -i 's/\\x1b\\[[0-9;]*m//g' a.txt\ngrep -E '×|Tests  ' a.txt | sort -u | head -20\ngrep -qE 'Tests +1 failed' a.txt\ntest \"$(grep '×' a.txt | grep -c 'uploaded file ID')\" -ge 1"
     },
     {
       "name": "extension types",
       "run": "pnpm tsgo:extensions\npnpm tsgo:extensions:test"
     },
     {
-      "name": "lint, format",
-      "run": "node scripts/run-oxlint.mjs src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.test.ts extensions/codex/src/app-server/native-subagent-inventory.test.ts\nnode scripts/run-format.mts --check src/agents/subagents/announce/subagent-announce-obligation-lifecycle.ts src/plugin-sdk/agent-harness-completion.test.ts extensions/codex/src/app-server/native-subagent-inventory.test.ts"
+      "name": "lint, format, docs",
+      "run": "node scripts/run-oxlint.mjs extensions/slack/src/draft-message-boundaries.ts extensions/slack/src/send.ts extensions/slack/src/monitor/message-handler/dispatch-streaming.ts extensions/slack/src/monitor/message-handler/dispatch-progress.ts extensions/slack/src/delivery-trace.test.ts extensions/slack/src/send.upload.test.ts\nnode scripts/run-format.mts --check extensions/slack/src/draft-message-boundaries.ts extensions/slack/src/send.ts extensions/slack/src/monitor/message-handler/dispatch-streaming.ts extensions/slack/src/monitor/message-handler/dispatch-progress.ts extensions/slack/src/delivery-trace.test.ts extensions/slack/src/send.upload.test.ts docs/channels/slack/messaging.md"
     },
     {
-      "name": "gateway proof, real waits, this version",
-      "run": "export PROOF=\"$RUNNER_TEMP/proof\"\nmkdir -p \"$PROOF\"\ngit fetch -q --depth=1 https://github.com/shannon0430/openclaw maint/pr-check\nfor f in run.sh instrument.py codex-native-retirement-proof.e2e.test.ts codex-native-retirement-proof.isolation.mjs; do git show \"FETCH_HEAD:proof/$f\" > \"$PROOF/$f\"; done\nbash \"$PROOF/run.sh\" candidate 1 real https://github.com/openclaw/openclaw"
+      "name": "slack tests 1 of 4",
+      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==0')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
+    },
+    {
+      "name": "slack tests 2 of 4",
+      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==1')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
+    },
+    {
+      "name": "slack tests 3 of 4",
+      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==2')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
+    },
+    {
+      "name": "slack tests 4 of 4",
+      "run": "FILES=$(find extensions/slack/src -name '*.test.ts' | sort | awk 'NR%4==3')\necho \"$FILES\" | wc -l\npnpm test $FILES --maxWorkers=2"
     }
   ]
 }
