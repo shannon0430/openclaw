@@ -3,12 +3,20 @@
   "candidate": "ec61c0d2aeeddeef68770160e26911b019237fcc",
   "checks": [
     {
-      "name": "announce tests",
-      "run": "pnpm test src/agents/subagents/announce > a.raw 2>&1 || true\nsed 's/\\x1b\\[[0-9;]*m//g' a.raw > a.txt\ngrep -E 'Tests  |\u00d7|Test Files' a.txt | head -30\ntail -5 a.txt | cut -c1-300\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
+      "name": "gateway proof, short waits, this version",
+      "run": "export PROOF=\"$RUNNER_TEMP/proof\"\nmkdir -p \"$PROOF\"\ngit fetch -q --depth=1 https://github.com/shannon0430/openclaw maint/pr-check\nfor f in run.sh instrument.py codex-native-retirement-proof.e2e.test.ts codex-native-retirement-proof.isolation.mjs; do git show \"FETCH_HEAD:proof/$f\" > \"$PROOF/$f\"; done\nbash \"$PROOF/run.sh\" candidate 1 smoke https://github.com/openclaw/openclaw"
     },
     {
-      "name": "native subagent tests",
-      "run": "pnpm test extensions/codex/src/app-server/native-subagent-completion-delivery.contention.test.ts extensions/codex/src/app-server/native-subagent-completion-publication.test.ts extensions/codex/src/app-server/native-subagent-delivery-receipts.test.ts extensions/codex/src/app-server/native-subagent-history-recovery.test.ts extensions/codex/src/app-server/native-subagent-input-scope.test.ts extensions/codex/src/app-server/native-subagent-inventory.retirement.test.ts extensions/codex/src/app-server/native-subagent-inventory.settlement.test.ts extensions/codex/src/app-server/native-subagent-monitor.cancellation.test.ts extensions/codex/src/app-server/native-subagent-monitor.completion-delivery.test.ts extensions/codex/src/app-server/native-subagent-monitor.custody.test.ts extensions/codex/src/app-server/native-subagent-monitor.direct-authority.test.ts extensions/codex/src/app-server/native-subagent-monitor.parent-retention.test.ts extensions/codex/src/app-server/native-subagent-monitor.release-retry.test.ts extensions/codex/src/app-server/native-subagent-monitor.test.ts extensions/codex/src/app-server/native-subagent-monitor.wait-projection.test.ts extensions/codex/src/app-server/native-subagent-notification.test.ts extensions/codex/src/app-server/native-subagent-submission-store.test.ts > a.raw 2>&1 || true\nsed 's/\\x1b\\[[0-9;]*m//g' a.raw > a.txt\ngrep -E 'Tests  |\u00d7|Test Files' a.txt | head -30\ntail -5 a.txt | cut -c1-300\ntest \"$(grep -c '\u00d7' a.txt)\" -eq 0\ngrep -qE 'Tests +[0-9]+ passed' a.txt"
+      "name": "gateway proof, short waits, main",
+      "run": "export PROOF=\"$RUNNER_TEMP/proof\"\nmkdir -p \"$PROOF\"\ngit fetch -q --depth=1 https://github.com/shannon0430/openclaw maint/pr-check\nfor f in run.sh instrument.py codex-native-retirement-proof.e2e.test.ts codex-native-retirement-proof.isolation.mjs; do git show \"FETCH_HEAD:proof/$f\" > \"$PROOF/$f\"; done\nbash \"$PROOF/run.sh\" 91749f6430466e8e22aa09178eeb52e23ae64a39 0 smoke https://github.com/openclaw/openclaw"
+    },
+    {
+      "name": "gateway proof, short waits, previous head",
+      "run": "export PROOF=\"$RUNNER_TEMP/proof\"\nmkdir -p \"$PROOF\"\ngit fetch -q --depth=1 https://github.com/shannon0430/openclaw maint/pr-check\nfor f in run.sh instrument.py codex-native-retirement-proof.e2e.test.ts codex-native-retirement-proof.isolation.mjs; do git show \"FETCH_HEAD:proof/$f\" > \"$PROOF/$f\"; done\nbash \"$PROOF/run.sh\" ec61ed21429e412c84a564694427b3bf7879a445 0 smoke https://github.com/openclaw/openclaw"
+    },
+    {
+      "name": "gateway proof, real waits, this version",
+      "run": "export PROOF=\"$RUNNER_TEMP/proof\"\nmkdir -p \"$PROOF\"\ngit fetch -q --depth=1 https://github.com/shannon0430/openclaw maint/pr-check\nfor f in run.sh instrument.py codex-native-retirement-proof.e2e.test.ts codex-native-retirement-proof.isolation.mjs; do git show \"FETCH_HEAD:proof/$f\" > \"$PROOF/$f\"; done\nbash \"$PROOF/run.sh\" candidate 1 real https://github.com/openclaw/openclaw"
     }
   ]
 }
