@@ -1,6 +1,6 @@
 {
   "pr": 177322,
-  "candidate": "94cbd46b167ad84182d4cfad6f34734c3998581a",
+  "candidate": "7ff3e68fa80b4db8686faa83443ad1ab096eb51e",
   "checks": [
     {
       "name": "startup e2e",
