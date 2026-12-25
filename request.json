@@ -32,7 +32,7 @@
     },
     {
       "name": "scenario stays out of the default suite",
-      "run": "node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts 2>&1 | tee a.txt\ngrep -E 'Tests +1 skipped' a.txt"
+      "run": "node scripts/run-vitest.mjs run --config test/vitest/vitest.e2e.config.ts extensions/qa-lab/src/deferred-startup-publication.e2e.test.ts > a.txt 2>&1\nsed 's/\\x1b\\[[0-9;]*m//g' a.txt | grep -E 'Tests +1 skipped'"
     },
     {
       "name": "model runtime tests",
