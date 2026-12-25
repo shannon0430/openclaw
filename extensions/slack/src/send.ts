@@ -47,6 +47,7 @@ import {
   getSlackWriteClient,
 } from "./client.js";
 import { assertSlackDetachedTargetAllowed } from "./detached-target-admission.js";
+import { noteSlackDraftOwnMessage } from "./draft-message-boundaries.js";
 import { enrichSlackWebApiError, getSlackWebApiErrorData } from "./errors.js";
 import { chunkSlackMrkdwnText, markdownToSlackMrkdwnChunks } from "./format.js";
 import { SLACK_EDIT_TEXT_MAX_BYTES, SLACK_TEXT_LIMIT } from "./limits.js";
@@ -1057,6 +1058,13 @@ export async function sendMessageSlack(
   if (threadTs && sent.channelId && account.accountId) {
     recordSlackThreadParticipation(account.accountId, sent.channelId, threadTs, {
       teamId: delivery.teamId,
+    });
+    noteSlackDraftOwnMessage({
+      accountId: account.accountId,
+      teamId: delivery.teamId,
+      channelId: sent.channelId,
+      threadTs,
+      messageTs: sent.messageId,
     });
   }
   return sent;

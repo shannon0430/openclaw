@@ -32,6 +32,7 @@ import {
   createSlackSessionStoreFixture,
 } from "./monitor/message-handler/prepare.test-helpers.js";
 import type { PreparedSlackMessage } from "./monitor/message-handler/types.js";
+import { sendMessageSlack } from "./send.js";
 import { setSlackSessionStatus } from "./session-status.js";
 import { markSlackStreamsStopped } from "./streaming.js";
 
@@ -1227,6 +1228,67 @@ describe("slack delivery trace goldens", () => {
         getClient: () => traceState.client as unknown as WebClient,
         assertNoRuntimeError: () => expect(traceRuntimeError).not.toHaveBeenCalled(),
       }),
+  );
+
+  it.each([
+    { post: "a note", inThread: true, separate: true },
+    { post: "a question with buttons", inThread: true, separate: true },
+    { post: "a note outside the thread", inThread: false, separate: false },
+  ])(
+    "delivers the native progress answer once after the agent posts $post",
+    async ({ post, inThread, separate }) => {
+      const answer = "Both files have been checked.";
+      const update = "Checking the second file.";
+      const events = await runSlackTrace("progress-native-unified", {
+        steps: turnSteps(
+          { kind: "tool-progress", name: "read", phase: "start" },
+          { kind: "advance", ms: 2000 },
+          { kind: "tool-progress", name: "read", phase: "result" },
+          { kind: "final", text: answer },
+        ),
+        beforeStep: async (step) => {
+          if (step.kind !== "final") {
+            return;
+          }
+          await sendMessageSlack(`channel:${CHANNEL_ID}`, update, {
+            cfg: { channels: { slack: { enabled: true } } },
+            token: "xoxb-trace",
+            ...(inThread ? { threadTs: INBOUND_TS } : {}),
+            ...(post.includes("buttons")
+              ? {
+                  blocks: [
+                    {
+                      type: "actions",
+                      elements: [
+                        {
+                          type: "button",
+                          action_id: "continue",
+                          text: { type: "plain_text", text: "Continue" },
+                        },
+                      ],
+                    },
+                  ],
+                }
+              : {}),
+          });
+        },
+      });
+      const messages = events.filter((event) =>
+        ["chat.startStream", "chat.postMessage"].includes(event.kind),
+      );
+      expect(messages.map((event) => event.kind)).toEqual([
+        "chat.startStream",
+        "chat.postMessage",
+        ...(separate ? ["chat.postMessage"] : []),
+      ]);
+      const posts = wirePayloads(messages, "chat.postMessage");
+      if (separate) {
+        expect(posts[1]).toMatchObject({ thread_ts: INBOUND_TS, text: answer });
+      }
+      expect(collectSlackWireTexts(events).filter((text) => text.includes(answer))).toHaveLength(1);
+      expect(wirePayloads(events, "chat.stopStream")).toHaveLength(1);
+      expect(traceRuntimeError).not.toHaveBeenCalled();
+    },
   );
 
   it("removes a progress card detached by a later human message", async () => {
