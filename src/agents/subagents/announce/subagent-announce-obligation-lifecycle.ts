@@ -88,7 +88,7 @@ type DetachedCompletionOwner = {
   token?: object;
   wake: Set<() => void>;
   retiring: boolean;
-  exhausted?: true;
+  exhausted?: boolean;
   references: number;
 };
 const detachedCompletionOwners = new WeakMap<object, Map<string, DetachedCompletionOwner>>();
@@ -178,6 +178,13 @@ function registerDetachedCompletion<Completion>(
     }, delay);
     timer.unref();
   };
+  const giveUp = async () => {
+    try {
+      await lifecycle.retire("unavailable", assertCurrent);
+    } finally {
+      release();
+    }
+  };
   const retire = async () => {
     shared.retiring = true;
     const consumed = isConsumed();
@@ -191,6 +198,7 @@ function registerDetachedCompletion<Completion>(
       for (const resumeObserver of shared.wake) {
         resumeObserver();
       }
+      shared.exhausted = false;
       release();
     } catch (error) {
       if (released || !lifecycle.isCurrent()) {
@@ -203,11 +211,7 @@ function registerDetachedCompletion<Completion>(
       lifecycle.onError(error);
       if (!consumed && retirementAttemptCount >= DETACHED_COMPLETION_RETRY_DELAYS_MS.length) {
         shared.exhausted = true;
-        try {
-          await lifecycle.retire("unavailable", assertCurrent);
-        } finally {
-          release();
-        }
+        await giveUp();
         return;
       }
       schedule();
@@ -221,7 +225,7 @@ function registerDetachedCompletion<Completion>(
     let waiting = false;
     let consumedAtAdmission: boolean | undefined;
     try {
-      if (shared.retiring && !shared.token && !isConsumed()) {
+      if (shared.retiring && !shared.exhausted && !shared.token && !isConsumed()) {
         await lifecycle.retire("unavailable", assertActive);
         release();
         return;
@@ -247,6 +251,10 @@ function registerDetachedCompletion<Completion>(
       }
       if (isConsumed()) {
         await retire();
+        return;
+      }
+      if (shared.exhausted) {
+        await giveUp();
         return;
       }
       if (retiring) {
@@ -304,7 +312,9 @@ function registerDetachedCompletion<Completion>(
         }
         lifecycle.onError(error);
         retiring ||= attemptCount >= DETACHED_COMPLETION_RETRY_DELAYS_MS.length;
-        if (retiring || isConsumed()) {
+        if (shared.exhausted && !isConsumed()) {
+          await giveUp();
+        } else if (retiring || isConsumed()) {
           await retire();
         } else {
           schedule();

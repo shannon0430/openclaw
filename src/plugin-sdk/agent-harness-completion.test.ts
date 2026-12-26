@@ -482,6 +482,61 @@ it("gives up on refused retirement writes, also when the assignment registers ag
   }
 });
 
+it("settles a receipt that is found after refused retirement writes gave up", async () => {
+  vi.useFakeTimers();
+  const send = vi.fn(async () => ({
+    delivered: false,
+    path: "none" as const,
+    recoveryBlocked: true as const,
+  }));
+  const observeConsumption = vi.fn(async () => false);
+  const outcomes: string[] = [];
+  let consumedWrites = 0;
+  const register = () =>
+    registerAgentHarnessCompletion({
+      scope: createAgentHarnessCompletionScope(source),
+      assignmentId: "receipt-after-giving-up",
+      isCurrent: () => true,
+      readiness: () => "ready",
+      observeConsumption,
+      deliver: send,
+      retire: async (outcome) => {
+        outcomes.push(outcome);
+        if (outcome === "undelivered" || (outcome === "consumed" && ++consumedWrites === 1)) {
+          throw new Error("write unavailable");
+        }
+      },
+      settleExecution() {},
+      onError() {},
+    });
+  const settleTimers = async () => {
+    for (let attempt = 0; attempt < 7; attempt += 1) {
+      await vi.runOnlyPendingTimersAsync();
+    }
+  };
+  const gaveUp = [...Array.from({ length: 7 }, () => "undelivered"), "unavailable"];
+  try {
+    await register().complete("native result");
+    await settleTimers();
+    expect(outcomes).toEqual(gaveUp);
+
+    observeConsumption.mockClear();
+    observeConsumption.mockRejectedValueOnce(new Error("receipt unavailable"));
+    await register().complete("native result");
+    await settleTimers();
+    expect(observeConsumption).toHaveBeenCalledOnce();
+    expect(outcomes).toEqual([...gaveUp, "unavailable"]);
+
+    observeConsumption.mockResolvedValue(true);
+    await register().complete("native result");
+    await settleTimers();
+    expect(outcomes).toEqual([...gaveUp, "unavailable", "consumed", "consumed"]);
+    expect(send).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 const source = {
   requesterSessionKey: "main",
   requesterAgentId: "alternate",
