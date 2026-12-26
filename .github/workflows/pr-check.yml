@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - id: read
         run: |
-          jq -e '(.candidate | test("^[0-9a-f]{40}$")) and (.checks | length > 0) and all(.checks[]; (.name | type == "string") and (.run | type == "string"))' request.json
+          jq -e '(.candidate | test("^[0-9a-f]{40}$")) and (.checks | length > 0) and all(.checks[]; (.name | type == "string") and (.run | type == "string") and ((.candidate // "0000000000000000000000000000000000000000") | test("^[0-9a-f]{40}$")))' request.json
           echo "candidate=$(jq -r .candidate request.json)" >> "$GITHUB_OUTPUT"
           echo "checks=$(jq -c .checks request.json)" >> "$GITHUB_OUTPUT"
           jq . request.json >> "$GITHUB_STEP_SUMMARY"
@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.candidate }}
+          ref: ${{ matrix.candidate || needs.plan.outputs.candidate }}
           persist-credentials: false
       - uses: ./.github/actions/setup-node-env
         with:
